@@ -12,9 +12,10 @@ import {
   Upload,
   Camera,
   X,
+  FileText,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { FormField, FormTemplate, FilledValues, SavedSubmission } from '../types';
+import { FormField, FormTemplate, FilledValues, SavedSubmission, PdfCatalogItem } from '../types';
 import { RenderedPage, generateFilledPdf } from '../utils/pdfHelper';
 import { generateAdalGuestBookPdf } from '../utils/adalPdfExporter';
 import { EmailSenderModal } from './EmailSenderModal';
@@ -27,12 +28,20 @@ interface TabletFillerProps {
   template: FormTemplate;
   renderedPages?: RenderedPage[];
   onSwitchToDesigner: () => void;
+  pdfCatalog?: PdfCatalogItem[];
+  selectedPdfId?: string;
+  onSelectPdf?: (pdfId: string) => void;
+  isSwitchingPdf?: boolean;
 }
 
 export const TabletFiller: React.FC<TabletFillerProps> = ({
   template,
   renderedPages = [],
   onSwitchToDesigner,
+  pdfCatalog = [],
+  selectedPdfId,
+  onSelectPdf,
+  isSwitchingPdf = false,
 }) => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [zoomLevel, setZoomLevel] = useState<number>(100);
@@ -50,31 +59,44 @@ export const TabletFiller: React.FC<TabletFillerProps> = ({
     return initial;
   });
 
+  const prevTemplateIdRef = useRef<string>(template.id);
+  useEffect(() => {
+    if (prevTemplateIdRef.current !== template.id) {
+      prevTemplateIdRef.current = template.id;
+      setCurrentPage(1);
+      const next: FilledValues = {};
+      template.fields.forEach((f) => {
+        if (f.type === 'checkbox' || f.type === 'radio') {
+          next[f.id] = false;
+        } else if (f.type === 'image' || f.type === 'signature') {
+          next[f.id] = undefined;
+        } else {
+          next[f.id] = '';
+        }
+      });
+      setValues(next);
+    } else {
+      setValues((prev) => {
+        const next: FilledValues = { ...prev };
+        template.fields.forEach((f) => {
+          if (!(f.id in next)) {
+            if (f.type === 'checkbox' || f.type === 'radio') next[f.id] = false;
+            else if (f.type === 'image' || f.type === 'signature') next[f.id] = undefined;
+            else next[f.id] = '';
+          }
+        });
+        return next;
+      });
+    }
+  }, [template.id, template.fields]);
+
   // 5-Click Lock state
   const [lockClickCount, setLockClickCount] = useState<number>(0);
   const lockTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Main page UI language (PL / ENG)
-  const [lang, setLang] = useState<'PL' | 'ENG'>(() => {
-    try {
-      const stored = localStorage.getItem('adal_ui_lang');
-      if (stored === 'ENG' || stored === 'PL') return stored;
-    } catch {
-      // ignore
-    }
-    return 'PL';
-  });
-
-  const handleToggleLang = (newLang: 'PL' | 'ENG') => {
-    setLang(newLang);
-    try {
-      localStorage.setItem('adal_ui_lang', newLang);
-    } catch {
-      // ignore
-    }
-  };
-
-  const isEng = lang === 'ENG';
+  // Fixed UI language for PL version
+  const lang: 'PL' | 'ENG' = 'PL';
+  const isEng = false;
 
   // Modals state
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
@@ -95,8 +117,14 @@ export const TabletFiller: React.FC<TabletFillerProps> = ({
     template.pageCount || 1,
     renderedPages.length || 1,
     ...template.fields.map((f) => f.page || 1),
-    2
+    1
   );
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   // Handle 5 clicks on the lock in the top right corner - resets after 5 clicks and after timeout
   const handleLockClick = () => {
@@ -188,10 +216,12 @@ export const TabletFiller: React.FC<TabletFillerProps> = ({
   const handleSaveToDisk = async () => {
     setIsGeneratingPdf(true);
     try {
-      const dateStr = (values['p1_date'] || new Date().toISOString().slice(0, 10))
+      const dateField = template.fields.find((f) => f.type === 'date' || /data|date/i.test(f.label));
+      const companyField = template.fields.find((f) => /firma|company/i.test(f.label));
+      const dateStr = (values['p1_date'] || (dateField ? values[dateField.id] : '') || new Date().toISOString().slice(0, 10))
         .toString()
         .replace(/[^0-9-.]/g, '');
-      const companyRaw = (values['p1_company_name'] || values['field_client_info'] || 'Gosc')
+      const companyRaw = (values['p1_company_name'] || values['field_client_info'] || (companyField ? values[companyField.id] : '') || 'Gosc')
         .toString()
         .trim();
       const companyClean = companyRaw.replace(/[^a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ_-]/g, '_').slice(0, 25);
@@ -264,13 +294,34 @@ export const TabletFiller: React.FC<TabletFillerProps> = ({
           <button
             type="button"
             onClick={handleLockClick}
-            className="p-2 text-stone-400 hover:text-stone-600 select-none cursor-default focus:outline-none transition-colors mr-4 sm:mr-6"
+            className="p-2 text-stone-400 hover:text-stone-600 select-none cursor-default focus:outline-none transition-colors mr-2 sm:mr-4"
             aria-label={isEng ? 'Lock' : 'Kłódka'}
             tabIndex={-1}
             title={isEng ? 'App settings lock' : 'Blokada ustawień'}
           >
             <Lock className="w-5 h-5 stroke-[1.8]" />
           </button>
+
+          {/* LISTA WYBORU PLIKÓW PDF */}
+          {pdfCatalog.length > 0 && onSelectPdf && (
+            <div className="flex items-center gap-1.5 mr-1">
+              <FileText className="w-4 h-4 text-amber-600 shrink-0 hidden sm:block" />
+              <select
+                value={selectedPdfId || ''}
+                onChange={(e) => onSelectPdf(e.target.value)}
+                disabled={isSwitchingPdf}
+                aria-label={isEng ? 'Select PDF form' : 'Wybierz formularz PDF'}
+                title={isEng ? 'Select PDF form' : 'Wybierz plik PDF z listy'}
+                className="max-w-[180px] sm:max-w-[260px] px-2.5 py-2 text-xs font-bold text-stone-800 bg-stone-100 hover:bg-stone-200/80 border border-stone-200 rounded-xl shadow-2xs focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer truncate disabled:opacity-60"
+              >
+                {pdfCatalog.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* OD NOWA FORMULARZ */}
           <button
@@ -320,34 +371,6 @@ export const TabletFiller: React.FC<TabletFillerProps> = ({
               title={isEng ? 'Zoom in' : 'Powiększ'}
             >
               <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* ENG / PL Language Toggle */}
-          <div className="flex items-center bg-stone-100 p-0.5 rounded-xl border border-stone-200">
-            <button
-              type="button"
-              onClick={() => handleToggleLang('PL')}
-              className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                lang === 'PL'
-                  ? 'bg-stone-900 text-white shadow-2xs'
-                  : 'text-stone-500 hover:text-stone-800'
-              }`}
-              title="Przełącz na język polski"
-            >
-              PL
-            </button>
-            <button
-              type="button"
-              onClick={() => handleToggleLang('ENG')}
-              className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                lang === 'ENG'
-                  ? 'bg-stone-900 text-white shadow-2xs'
-                  : 'text-stone-500 hover:text-stone-800'
-              }`}
-              title="Switch to English"
-            >
-              ENG
             </button>
           </div>
 

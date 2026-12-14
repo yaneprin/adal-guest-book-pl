@@ -104,7 +104,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
       id: entry.templateId || currentTemplate.id,
       name: entry.templateName || currentTemplate.name,
       fileName: entry.fileName || currentTemplate.fileName,
-      pdfDataUrl: entry.pdfDataUrl !== undefined ? entry.pdfDataUrl : currentTemplate.pdfDataUrl,
+      pdfDataUrl: entry.pdfDataUrl || currentTemplate.pdfDataUrl,
       pageCount: entry.pageCount || currentTemplate.pageCount,
       pageAspectRatios: currentTemplate.pageAspectRatios,
       fields: JSON.parse(JSON.stringify(entry.fields || [])),

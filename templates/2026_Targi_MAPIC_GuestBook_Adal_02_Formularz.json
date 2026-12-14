@@ -1,0 +1,607 @@
+{
+  "id": "adal_guest_book_2026",
+  "name": "GUEST BOOK 2026 - MAPIC (Adal decorations)",
+  "description": "Formularz targowy Adal Decorations: 2 strony formatu A4 z sekcjami przeznaczonymi na projekt, uwagi, budżet oraz kwestionariusz.",
+  "fileName": "2026_Targi_MAPIC_GuestBook_Adal_02_Formularz.pdf",
+  "pageCount": 2,
+  "pageAspectRatios": [
+    1.4142851383223918,
+    1.4142851383223918
+  ],
+  "fields": [
+    {
+      "id": "p1_project_box",
+      "type": "signature",
+      "label": "Szkic / Notatka projektowa (PROJECT)",
+      "page": 1,
+      "x": 47,
+      "y": 4.2,
+      "width": 42.5,
+      "height": 18.2,
+      "placeholder": "Kliknij, użyj rysika lub palca, aby naszkicować swój projekt..."
+    },
+    {
+      "id": "p1_date",
+      "type": "text",
+      "label": "Data (Date)",
+      "page": 1,
+      "x": 15.5,
+      "y": 24.7,
+      "width": 23.3,
+      "height": 2.6,
+      "placeholder": "np. 04.11.2026"
+    },
+    {
+      "id": "p1_contact_person",
+      "type": "text",
+      "label": "Osoba kontaktowa (Contact Person)",
+      "page": 1,
+      "x": 57.7,
+      "y": 24.7,
+      "width": 32.5,
+      "height": 2.6,
+      "placeholder": "Imię i nazwisko"
+    },
+    {
+      "id": "p1_country",
+      "type": "text",
+      "label": "Kraj (Country)",
+      "page": 1,
+      "x": 15,
+      "y": 28.75,
+      "width": 26,
+      "height": 2.6,
+      "placeholder": "np. Polska / France"
+    },
+    {
+      "id": "p1_company_name",
+      "type": "text",
+      "label": "Nazwa firmy (Company Name)",
+      "page": 1,
+      "x": 56,
+      "y": 28.75,
+      "width": 34,
+      "height": 2.6,
+      "placeholder": "Nazwa firmy"
+    },
+    {
+      "id": "p1_email",
+      "type": "text",
+      "label": "E-mail",
+      "page": 1,
+      "x": 16,
+      "y": 32.8,
+      "width": 33.3,
+      "height": 2.6,
+      "placeholder": "jan@firma.pl"
+    },
+    {
+      "id": "p1_phone",
+      "type": "text",
+      "label": "Telefon (Phone)",
+      "page": 1,
+      "x": 58.5,
+      "y": 32.8,
+      "width": 31,
+      "height": 2.6,
+      "placeholder": "+48 600 000 000"
+    },
+    {
+      "id": "p1_cat_digital",
+      "type": "checkbox",
+      "label": "Digital catalogue",
+      "page": 1,
+      "x": 28.7,
+      "y": 37.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_cat_printed",
+      "type": "checkbox",
+      "label": "Printed catalogue",
+      "page": 1,
+      "x": 38,
+      "y": 37.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_cat_trees",
+      "type": "checkbox",
+      "label": "Christmas trees & greenery",
+      "page": 1,
+      "x": 50.8,
+      "y": 37.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_cat_decor",
+      "type": "checkbox",
+      "label": "Decor products",
+      "page": 1,
+      "x": 71,
+      "y": 37.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_address_1",
+      "type": "text",
+      "label": "Adress line 1",
+      "page": 1,
+      "x": 18,
+      "y": 40.8,
+      "width": 71.5,
+      "height": 2.6,
+      "placeholder": "Ulica, numer mieszkania…"
+    },
+    {
+      "id": "p1_address_2",
+      "type": "text",
+      "label": "Adress line 2",
+      "page": 1,
+      "x": 18,
+      "y": 44.8,
+      "width": 71.5,
+      "height": 2.6,
+      "placeholder": "Kod pocztowy, miasto..."
+    },
+    {
+      "id": "p1_seasonal_yes",
+      "type": "checkbox",
+      "label": "Seasonal: Yes",
+      "page": 1,
+      "x": 52.8,
+      "y": 49,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_seasonal_no",
+      "type": "checkbox",
+      "label": "Seasonal: No",
+      "page": 1,
+      "x": 61.1,
+      "y": 49,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_seasonal_val",
+      "type": "checkbox",
+      "label": "Valentine's Day",
+      "page": 1,
+      "x": 10.8,
+      "y": 52.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_seasonal_easter",
+      "type": "checkbox",
+      "label": "Easter",
+      "page": 1,
+      "x": 27.5,
+      "y": 52.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_seasonal_spring",
+      "type": "checkbox",
+      "label": "Spring",
+      "page": 1,
+      "x": 41.2,
+      "y": 52.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_seasonal_summer",
+      "type": "checkbox",
+      "label": "Summer",
+      "page": 1,
+      "x": 54.5,
+      "y": 52.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_seasonal_halloween",
+      "type": "checkbox",
+      "label": "Halloween",
+      "page": 1,
+      "x": 67.7,
+      "y": 52.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_seasonal_autumn",
+      "type": "checkbox",
+      "label": "Autumn",
+      "page": 1,
+      "x": 82.1,
+      "y": 52.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_visit_yes",
+      "type": "checkbox",
+      "label": "Visit showroom: Yes",
+      "page": 1,
+      "x": 61.1,
+      "y": 56.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_visit_no",
+      "type": "checkbox",
+      "label": "Visit showroom: No",
+      "page": 1,
+      "x": 69.5,
+      "y": 56.6,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p1_visit_period",
+      "type": "text",
+      "label": "Preferred time period",
+      "page": 1,
+      "x": 36,
+      "y": 59.2,
+      "width": 53.5,
+      "height": 2.5,
+      "placeholder": "np. Wiosna 2027 / Q2"
+    },
+    {
+      "id": "p1_notes",
+      "type": "textarea",
+      "label": "Notes / Project Ideas (Strona 1)",
+      "page": 1,
+      "x": 10,
+      "y": 66.5,
+      "width": 79.5,
+      "height": 25.5,
+      "placeholder": "Wprowadź uwagi klienta i pomysły projektowe...",
+      "fontSize": 12,
+      "lineHeight": 1.35
+    },
+    {
+      "id": "p2_notes",
+      "type": "textarea",
+      "label": "Notes / Project Ideas (Strona 2)",
+      "page": 2,
+      "x": 10,
+      "y": 15,
+      "width": 79.5,
+      "height": 36.5,
+      "placeholder": "Dodatkowe szczegółowe uwagi, dane techniczne, szkice...",
+      "fontSize": 12,
+      "lineHeight": 1.35
+    },
+    {
+      "id": "p2_budget",
+      "type": "text",
+      "label": "Project Budget",
+      "page": 2,
+      "x": 24.6,
+      "y": 56.8,
+      "width": 65,
+      "height": 2.6,
+      "placeholder": "np. 50 000 EUR"
+    },
+    {
+      "id": "p2_deadline",
+      "type": "text",
+      "label": "Deadline",
+      "page": 2,
+      "x": 17,
+      "y": 60.9,
+      "width": 72.5,
+      "height": 2.6,
+      "placeholder": "np. Listopad 2026"
+    },
+    {
+      "id": "p2_season_q1",
+      "type": "checkbox",
+      "label": "Sales Season Q1",
+      "page": 2,
+      "x": 29,
+      "y": 63.8,
+      "width": 4.2,
+      "height": 3.2
+    },
+    {
+      "id": "p2_season_q2",
+      "type": "checkbox",
+      "label": "Sales Season Q2",
+      "page": 2,
+      "x": 35,
+      "y": 63.8,
+      "width": 4.2,
+      "height": 3.2
+    },
+    {
+      "id": "p2_season_q3",
+      "type": "checkbox",
+      "label": "Sales Season Q3",
+      "page": 2,
+      "x": 41,
+      "y": 63.8,
+      "width": 4.2,
+      "height": 3.2
+    },
+    {
+      "id": "p2_season_q4",
+      "type": "checkbox",
+      "label": "Sales Season Q4",
+      "page": 2,
+      "x": 47,
+      "y": 63.8,
+      "width": 4.2,
+      "height": 3.2
+    },
+    {
+      "id": "p2_type_city",
+      "type": "checkbox",
+      "label": "Type: City",
+      "page": 2,
+      "x": 25,
+      "y": 68,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_type_shopping",
+      "type": "checkbox",
+      "label": "Type: Shopping Center",
+      "page": 2,
+      "x": 35,
+      "y": 68,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_type_other",
+      "type": "checkbox",
+      "label": "Type: Other",
+      "page": 2,
+      "x": 56.5,
+      "y": 68,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_type_other_text",
+      "type": "text",
+      "label": "Type: Inne (opis)",
+      "page": 2,
+      "x": 67.7,
+      "y": 67.8,
+      "width": 22,
+      "height": 3.4,
+      "placeholder": "Opis innego typu..."
+    },
+    {
+      "id": "p2_type_event",
+      "type": "checkbox",
+      "label": "Type: Event",
+      "page": 2,
+      "x": 25,
+      "y": 70.5,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_type_hotel",
+      "type": "checkbox",
+      "label": "Type: Hotel / Resort",
+      "page": 2,
+      "x": 35,
+      "y": 70.5,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_type_retail",
+      "type": "checkbox",
+      "label": "Type: Retail Chain",
+      "page": 2,
+      "x": 56.5,
+      "y": 70.5,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s1_price",
+      "type": "checkbox",
+      "label": "S1 Price",
+      "page": 2,
+      "x": 10.8,
+      "y": 80.1,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s1_quality",
+      "type": "checkbox",
+      "label": "S1 Quality",
+      "page": 2,
+      "x": 19.3,
+      "y": 80.1,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s1_speed",
+      "type": "checkbox",
+      "label": "S1 Production speed",
+      "page": 2,
+      "x": 28.2,
+      "y": 80.1,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s1_design",
+      "type": "checkbox",
+      "label": "S1 Design",
+      "page": 2,
+      "x": 43.3,
+      "y": 80.1,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s1_other",
+      "type": "checkbox",
+      "label": "S1 Other",
+      "page": 2,
+      "x": 52.2,
+      "y": 80.1,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s1_rank_box",
+      "type": "text",
+      "label": "S1 Ranking (1, 2)",
+      "page": 2,
+      "x": 60.5,
+      "y": 79.4,
+      "width": 29,
+      "height": 3.2,
+      "placeholder": "np. 1: Quality, 2: Design"
+    },
+    {
+      "id": "p2_s2_price",
+      "type": "checkbox",
+      "label": "S2 Price",
+      "page": 2,
+      "x": 10.8,
+      "y": 84.8,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s2_quality",
+      "type": "checkbox",
+      "label": "S2 Quality",
+      "page": 2,
+      "x": 19.3,
+      "y": 84.8,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s2_speed",
+      "type": "checkbox",
+      "label": "S2 Production speed",
+      "page": 2,
+      "x": 28.2,
+      "y": 84.8,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s2_design",
+      "type": "checkbox",
+      "label": "S2 Design",
+      "page": 2,
+      "x": 43.3,
+      "y": 84.8,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s2_other",
+      "type": "checkbox",
+      "label": "S2 Other",
+      "page": 2,
+      "x": 52.2,
+      "y": 84.8,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s2_rank_box",
+      "type": "text",
+      "label": "S2 Ranking",
+      "page": 2,
+      "x": 60.5,
+      "y": 84,
+      "width": 29,
+      "height": 3.2,
+      "placeholder": "Wpisz komentarz / ocenę..."
+    },
+    {
+      "id": "p2_s3_price",
+      "type": "checkbox",
+      "label": "S3 Price",
+      "page": 2,
+      "x": 10.8,
+      "y": 89.3,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s3_quality",
+      "type": "checkbox",
+      "label": "S3 Quality",
+      "page": 2,
+      "x": 19.3,
+      "y": 89.3,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s3_speed",
+      "type": "checkbox",
+      "label": "S3 Production speed",
+      "page": 2,
+      "x": 28.2,
+      "y": 89.3,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s3_design",
+      "type": "checkbox",
+      "label": "S3 Design",
+      "page": 2,
+      "x": 43.3,
+      "y": 89.3,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s3_other",
+      "type": "checkbox",
+      "label": "S3 Other",
+      "page": 2,
+      "x": 52.2,
+      "y": 89.3,
+      "width": 2.3,
+      "height": 1.8
+    },
+    {
+      "id": "p2_s3_rank_box",
+      "type": "text",
+      "label": "S3 Ranking",
+      "page": 2,
+      "x": 60.5,
+      "y": 88.6,
+      "width": 29,
+      "height": 3.2,
+      "placeholder": "Wpisz komentarze / sugestie..."
+    }
+  ],
+  "createdAt": "2026-12-14T10:08:13.365Z",
+  "updatedAt": "2026-12-14T10:09:22.506Z"
+}

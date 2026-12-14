@@ -24,10 +24,16 @@ import {
   HardDrive,
   History,
   Upload,
+  FileText,
+  Download,
+  FolderOpen,
+  X,
 } from 'lucide-react';
-import { FormField, FormTemplate, FieldType } from '../types';
+import { FormField, FormTemplate, FieldType, PdfCatalogItem } from '../types';
 import { RenderedPage, renderPdfPages } from '../utils/pdfHelper';
 import { readPdfFileFromDisk } from '../utils/urlPdfLoader';
+import { idbGetTemplates } from '../utils/idbStorage';
+import { getAdalDefaultFields } from '../utils/adalTemplate';
 import { AdalFormBackground } from './AdalFormBackground';
 import { GooglePdfLoadModal } from './GooglePdfLoadModal';
 import { HistoryModal } from './HistoryModal';
@@ -35,25 +41,85 @@ import { HistoryModal } from './HistoryModal';
 interface TemplateDesignerProps {
   template: FormTemplate;
   renderedPages: RenderedPage[];
-  onUpdateTemplate: (updated: FormTemplate) => void;
+  onUpdateTemplate: (
+    updated: FormTemplate,
+    immediate?: boolean
+  ) => Promise<{ savedToFile?: boolean; filePath?: string } | void> | void;
   onSwitchToFiller: () => void;
+  pdfCatalog?: PdfCatalogItem[];
+  selectedPdfId?: string;
+  onSelectPdf?: (pdfId: string) => void;
+  isSwitchingPdf?: boolean;
+  savedTemplates?: FormTemplate[];
 }
+
+const VISITOR_COUNTER_HTML = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 11px;
+        color: #57534e;
+        background: transparent;
+        overflow: hidden;
+      }
+      a {
+        color: #78716c;
+        text-decoration: none;
+        font-size: 10px;
+        display: inline-block;
+        margin-bottom: 2px;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <a href='https://www.versicherungen.at/wg-versicherung/' target='_blank' rel='noopener noreferrer'>Haushaltsversicherung WG</a>
+    <script type='text/javascript' src='https://www.freevisitorcounters.com/auth.php?id=be67dda60bb2f7e05fa0741f4e8eb7bae5d91629'></script>
+    <script type="text/javascript" src="https://www.freevisitorcounters.com/en/home/counter/1737944/t/3"></script>
+  </body>
+</html>`;
 
 export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
   template,
   renderedPages,
   onUpdateTemplate,
   onSwitchToFiller,
+  pdfCatalog = [],
+  selectedPdfId,
+  onSelectPdf,
+  isSwitchingPdf = false,
+  savedTemplates = [],
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [localPages, setLocalPages] = useState<RenderedPage[]>(renderedPages);
   const [isGoogleLoadOpen, setIsGoogleLoadOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [availableTemplates, setAvailableTemplates] = useState<FormTemplate[]>(savedTemplates);
   const diskPdfInputRef = useRef<HTMLInputElement | null>(null);
+  const templateJsonInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setLocalPages(renderedPages);
   }, [renderedPages]);
+
+  useEffect(() => {
+    setSelectedFieldId(null);
+    setCurrentPage(1);
+  }, [template.id]);
+
+  useEffect(() => {
+    if (currentPage > template.pageCount) {
+      setCurrentPage(Math.max(1, template.pageCount));
+    }
+  }, [currentPage, template.pageCount]);
 
   const handleDirectDiskUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -78,7 +144,7 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
         pageAspectRatios: pages.map((p) => p.aspectRatio),
         updatedAt: new Date().toISOString(),
       };
-      onUpdateTemplate(updated);
+      await onUpdateTemplate(updated, true);
       showNotification(
         `Wczytano plik "${fileName}" (${pages.length} str.). Kliknij "Zapisz formularz", aby zapisać na stałe.`
       );
@@ -90,18 +156,101 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
     }
   };
 
+  const handleOpenTemplateModal = async () => {
+    setIsTemplateModalOpen(true);
+    try {
+      const fromIdb = await idbGetTemplates();
+      const mergedMap = new Map<string, FormTemplate>();
+      [...savedTemplates, ...fromIdb].forEach((t) => {
+        if (t && t.id && Array.isArray(t.fields)) {
+          mergedMap.set(t.id, t);
+        }
+      });
+      setAvailableTemplates(Array.from(mergedMap.values()));
+    } catch {
+      setAvailableTemplates(savedTemplates);
+    }
+  };
+
+  const handleApplyFieldsPreset = async (newFields: FormField[], sourceLabel: string) => {
+    const clonedFields: FormField[] = JSON.parse(JSON.stringify(newFields));
+    const updated: FormTemplate = {
+      ...template,
+      fields: clonedFields,
+      updatedAt: new Date().toISOString(),
+    };
+    await onUpdateTemplate(updated, true);
+    setSelectedFieldId(null);
+    setIsTemplateModalOpen(false);
+    showNotification(`Wczytano ustawienia szablonu: ${sourceLabel}`);
+  };
+
+  const handleExportTemplateJson = () => {
+    const baseName = (template.fileName || template.name || 'szablon').replace(/\.pdf$/i, '');
+    const { pdfDataUrl: _omit, ...exportData } = template;
+    const jsonText = JSON.stringify(exportData, null, 2);
+    const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${baseName}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showNotification(`Wyeksportowano ustawienia do pliku ${baseName}.json`);
+  };
+
+  const handleImportTemplateJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || !Array.isArray(parsed.fields)) {
+        alert('Nieprawidłowy plik szablonu JSON (brak listy pól "fields").');
+        return;
+      }
+      await handleApplyFieldsPreset(parsed.fields, file.name);
+    } catch (err) {
+      console.error(err);
+      alert('Nie udało się wczytać pliku JSON z ustawieniami szablonu.');
+    } finally {
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  type ResizeHandle = 'n' | 's' | 'w' | 'e' | 'nw' | 'ne' | 'sw' | 'se';
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<FieldType | null>(null);
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [draggingFieldId, setDraggingFieldId] = useState<string | null>(null);
-  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [resizingFieldId, setResizingFieldId] = useState<string | null>(null);
-  const [resizeStart, setResizeStart] = useState<{ x: number; y: number; w: number; h: number }>({
-    x: 0,
-    y: 0,
-    w: 0,
-    h: 0,
+  const [dragOffset, setDragOffset] = useState<{
+    offsetX: number;
+    offsetY: number;
+    startMouseX: number;
+    startMouseY: number;
+    origX: number;
+    origY: number;
+  }>({
+    offsetX: 0,
+    offsetY: 0,
+    startMouseX: 0,
+    startMouseY: 0,
+    origX: 0,
+    origY: 0,
   });
+  const [axisLock, setAxisLock] = useState<'x' | 'y' | null>(null);
+  const [resizingState, setResizingState] = useState<{
+    fieldId: string;
+    handle: ResizeHandle;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
   const [clipboardField, setClipboardField] = useState<FormField | null>(null);
   const [designerNotification, setDesignerNotification] = useState<string | null>(null);
   const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -165,7 +314,7 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
     showNotification(`Wklejono okienko "${newField.label}" (Ctrl+V)`);
   }, [clipboardField, currentPage, template, onUpdateTemplate, showNotification]);
 
-  // Keyboard navigation, delete, and Ctrl+C / Ctrl+V
+  // Keyboard navigation, arrows, delete, Ctrl+D, and Ctrl+C / Ctrl+V
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -173,6 +322,7 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
           target.isContentEditable);
 
       if (e.key === 'Escape') {
@@ -181,15 +331,17 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
         return;
       }
 
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedFieldId && !isInput) {
+      if (isInput) return;
+
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedFieldId) {
         e.preventDefault();
         handleDeleteField(selectedFieldId);
         return;
       }
 
       // Ctrl+C or Cmd+C (Copy)
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
-        if (!isInput && selectedField) {
+      if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyC' || e.key.toLowerCase() === 'c')) {
+        if (selectedField) {
           e.preventDefault();
           handleCopy();
           return;
@@ -197,18 +349,49 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
       }
 
       // Ctrl+V or Cmd+V (Paste)
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'v' || e.key === 'V')) {
-        if (!isInput && clipboardField) {
+      if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyV' || e.key.toLowerCase() === 'v')) {
+        if (clipboardField) {
           e.preventDefault();
           handlePaste();
           return;
         }
       }
+
+      // Ctrl+D or Cmd+D (Duplicate)
+      if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyD' || e.key.toLowerCase() === 'd')) {
+        if (selectedField) {
+          e.preventDefault();
+          handleDuplicateField(selectedField);
+          showNotification(`Zduplikowano okienko "${selectedField.label}" (Ctrl+D)`);
+          return;
+        }
+      }
+
+      // Arrow keys: single-plane move (0.5% normal, 0.1% with Shift)
+      if (selectedField && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+        e.preventDefault();
+        const step = e.shiftKey ? 0.1 : 0.5;
+        let nextX = selectedField.x;
+        let nextY = selectedField.y;
+        if (e.key === 'ArrowLeft') nextX = Math.max(0, Number((selectedField.x - step).toFixed(2)));
+        if (e.key === 'ArrowRight') nextX = Math.min(100 - selectedField.width, Number((selectedField.x + step).toFixed(2)));
+        if (e.key === 'ArrowUp') nextY = Math.max(0, Number((selectedField.y - step).toFixed(2)));
+        if (e.key === 'ArrowDown') nextY = Math.min(100 - selectedField.height, Number((selectedField.y + step).toFixed(2)));
+
+        const updated = {
+          ...template,
+          fields: template.fields.map((f) =>
+            f.id === selectedField.id ? { ...f, x: nextX, y: nextY } : f
+          ),
+          updatedAt: new Date().toISOString(),
+        };
+        onUpdateTemplate(updated);
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedFieldId, selectedField, clipboardField, handleCopy, handlePaste]);
+  }, [selectedFieldId, selectedField, clipboardField, template, onUpdateTemplate, handleCopy, handlePaste, showNotification]);
 
   const handleAddField = (type: FieldType, clickXPercent: number, clickYPercent: number) => {
     let width = 25;
@@ -286,6 +469,9 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
 
   const handleFieldMouseDown = (e: React.MouseEvent, field: FormField) => {
     e.stopPropagation();
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     setSelectedFieldId(field.id);
 
     if (pageContainerRef.current) {
@@ -294,67 +480,181 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
       const clickY = ((e.clientY - rect.top) / rect.height) * 100;
 
       setDraggingFieldId(field.id);
+      setAxisLock(null);
       setDragOffset({
-        x: clickX - field.x,
-        y: clickY - field.y,
+        offsetX: clickX - field.x,
+        offsetY: clickY - field.y,
+        startMouseX: clickX,
+        startMouseY: clickY,
+        origX: field.x,
+        origY: field.y,
       });
     }
   };
 
-  const handleResizeMouseDown = (e: React.MouseEvent, field: FormField) => {
+  const handleResizeMouseDown = (e: React.MouseEvent, field: FormField, handle: ResizeHandle) => {
     e.stopPropagation();
-    setResizingFieldId(field.id);
-    setResizeStart({
-      x: e.clientX,
-      y: e.clientY,
-      w: field.width,
-      h: field.height,
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setSelectedFieldId(field.id);
+    setResizingState({
+      fieldId: field.id,
+      handle,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: field.x,
+      origY: field.y,
+      origW: field.width,
+      origH: field.height,
     });
   };
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (draggingFieldId && pageContainerRef.current) {
-        const rect = pageContainerRef.current.getBoundingClientRect();
+  const templateRef = useRef(template);
+  templateRef.current = template;
+
+  useEffect(() => {
+    if (!draggingFieldId && !resizingState) return;
+
+    const handleWindowMouseMove = (e: MouseEvent) => {
+      const curTemplate = templateRef.current;
+      if (!pageContainerRef.current) return;
+      const rect = pageContainerRef.current.getBoundingClientRect();
+
+      if (draggingFieldId) {
         const mouseX = ((e.clientX - rect.left) / rect.width) * 100;
         const mouseY = ((e.clientY - rect.top) / rect.height) * 100;
 
-        const field = template.fields.find((f) => f.id === draggingFieldId);
+        const field = curTemplate.fields.find((f) => f.id === draggingFieldId);
         if (!field) return;
 
-        let newX = mouseX - dragOffset.x;
-        let newY = mouseY - dragOffset.y;
+        let newX = mouseX - dragOffset.offsetX;
+        let newY = mouseY - dragOffset.offsetY;
+
+        if (e.shiftKey) {
+          const dx = Math.abs(mouseX - dragOffset.startMouseX);
+          const dy = Math.abs(mouseY - dragOffset.startMouseY);
+          if (dx >= dy) {
+            newY = dragOffset.origY;
+            setAxisLock('x');
+          } else {
+            newX = dragOffset.origX;
+            setAxisLock('y');
+          }
+        } else {
+          setAxisLock(null);
+        }
 
         newX = Math.max(0, Math.min(newX, 100 - field.width));
         newY = Math.max(0, Math.min(newY, 100 - field.height));
 
-        const updatedFields = template.fields.map((f) =>
-          f.id === draggingFieldId ? { ...f, x: Number(newX.toFixed(2)), y: Number(newY.toFixed(2)) } : f
+        const updatedFields = curTemplate.fields.map((f) =>
+          f.id === draggingFieldId
+            ? { ...f, x: Number(newX.toFixed(2)), y: Number(newY.toFixed(2)) }
+            : f
         );
-        onUpdateTemplate({ ...template, fields: updatedFields });
-      } else if (resizingFieldId && pageContainerRef.current) {
-        const rect = pageContainerRef.current.getBoundingClientRect();
-        const deltaX = ((e.clientX - resizeStart.x) / rect.width) * 100;
-        const deltaY = ((e.clientY - resizeStart.y) / rect.height) * 100;
+        onUpdateTemplate({ ...curTemplate, fields: updatedFields });
+      } else if (resizingState) {
+        const deltaX = ((e.clientX - resizingState.startClientX) / rect.width) * 100;
+        const deltaY = ((e.clientY - resizingState.startClientY) / rect.height) * 100;
 
-        const field = template.fields.find((f) => f.id === resizingFieldId);
-        if (!field) return;
+        const { handle, origX, origY, origW, origH, fieldId } = resizingState;
+        const MIN_W = 1.5;
+        const MIN_H = 1.2;
 
-        const newW = Math.max(2, Math.min(resizeStart.w + deltaX, 100 - field.x));
-        const newH = Math.max(1.5, Math.min(resizeStart.h + deltaY, 100 - field.y));
+        let newX = origX;
+        let newY = origY;
+        let newW = origW;
+        let newH = origH;
 
-        const updatedFields = template.fields.map((f) =>
-          f.id === resizingFieldId ? { ...f, width: Number(newW.toFixed(2)), height: Number(newH.toFixed(2)) } : f
+        const isCorner = handle === 'nw' || handle === 'ne' || handle === 'sw' || handle === 'se';
+
+        if (e.shiftKey && isCorner && origH > 0 && origW > 0) {
+          // Proportional scaling anchored at the opposite corner
+          const rawW = handle.includes('e')
+            ? origW + deltaX
+            : origW - deltaX;
+          const rawH = handle.includes('s')
+            ? origH + deltaY
+            : origH - deltaY;
+
+          const scaleX = rawW / origW;
+          const scaleY = rawH / origH;
+          let scale = Math.abs(scaleX - 1) >= Math.abs(scaleY - 1) ? scaleX : scaleY;
+
+          const minScale = Math.max(MIN_W / origW, MIN_H / origH);
+          const maxScaleX = handle.includes('e')
+            ? (100 - origX) / origW
+            : (origX + origW) / origW;
+          const maxScaleY = handle.includes('s')
+            ? (100 - origY) / origH
+            : (origY + origH) / origH;
+          const maxScale = Math.min(maxScaleX, maxScaleY);
+
+          scale = Math.max(minScale, Math.min(scale, maxScale));
+          newW = origW * scale;
+          newH = origH * scale;
+
+          if (handle.includes('w')) {
+            newX = origX + origW - newW;
+          }
+          if (handle.includes('n')) {
+            newY = origY + origH - newH;
+          }
+        } else {
+          if (handle.includes('e')) {
+            newW = Math.max(MIN_W, Math.min(origW + deltaX, 100 - origX));
+          }
+          if (handle.includes('s')) {
+            newH = Math.max(MIN_H, Math.min(origH + deltaY, 100 - origY));
+          }
+          if (handle.includes('w')) {
+            const shift = Math.max(-origX, Math.min(deltaX, origW - MIN_W));
+            newX = origX + shift;
+            newW = origW - shift;
+          }
+          if (handle.includes('n')) {
+            const shift = Math.max(-origY, Math.min(deltaY, origH - MIN_H));
+            newY = origY + shift;
+            newH = origH - shift;
+          }
+        }
+
+        const updatedFields = curTemplate.fields.map((f) =>
+          f.id === fieldId
+            ? {
+                ...f,
+                x: Number(newX.toFixed(2)),
+                y: Number(newY.toFixed(2)),
+                width: Number(newW.toFixed(2)),
+                height: Number(newH.toFixed(2)),
+              }
+            : f
         );
-        onUpdateTemplate({ ...template, fields: updatedFields });
+        onUpdateTemplate({ ...curTemplate, fields: updatedFields });
       }
-    },
-    [draggingFieldId, dragOffset, resizingFieldId, resizeStart, template, onUpdateTemplate]
-  );
+    };
+
+    const handleWindowMouseUp = () => {
+      setDraggingFieldId(null);
+      setResizingState(null);
+      setAxisLock(null);
+    };
+
+    window.addEventListener('mousemove', handleWindowMouseMove);
+    window.addEventListener('mouseup', handleWindowMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      window.removeEventListener('mouseup', handleWindowMouseUp);
+    };
+  }, [draggingFieldId, dragOffset, resizingState, onUpdateTemplate]);
+
+  const handleMouseMove = useCallback(() => {}, []);
 
   const handleMouseUp = () => {
     setDraggingFieldId(null);
-    setResizingFieldId(null);
+    setResizingState(null);
+    setAxisLock(null);
   };
 
   const handleDeleteField = (id: string) => {
@@ -982,20 +1282,36 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
           )}
         </div>
 
-        {/* Bottom mode switch button */}
-        <div className="p-4 bg-stone-50 border-t border-stone-200">
+        {/* Bottom mode switch button & visitor counter */}
+        <div className="p-4 bg-stone-50 border-t border-stone-200 space-y-2.5">
           <button
             type="button"
-            onClick={() => {
-              onUpdateTemplate(template);
-              showNotification('Formularz został pomyślnie zapisany!');
-              setTimeout(() => onSwitchToFiller(), 300);
+            onClick={async () => {
+              const res = await onUpdateTemplate(
+                { ...template, updatedAt: new Date().toISOString() },
+                true
+              );
+              if (res && res.savedToFile) {
+                showNotification(`Zapisano szablon w aplikacji (${res.filePath}) i w przeglądarce!`);
+              } else {
+                showNotification('Formularz został pomyślnie zapisany w przeglądarce!');
+              }
+              setTimeout(() => onSwitchToFiller(), 450);
             }}
             className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
           >
             <Save className="w-4 h-4" />
             <span>Zapisz formularz i wyjdź</span>
           </button>
+
+          <div className="pt-2 border-t border-stone-200/80 flex flex-col items-start">
+            <iframe
+              title="Licznik odwiedzających"
+              srcDoc={VISITOR_COUNTER_HTML}
+              className="w-full h-24 border-0 bg-transparent overflow-hidden"
+              scrolling="no"
+            />
+          </div>
         </div>
       </div>
 
@@ -1008,6 +1324,24 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
         {/* Document control bar */}
         <div className="px-6 py-2.5 bg-white border-b border-stone-200 flex items-center justify-between shrink-0 shadow-2xs z-10">
           <div className="flex items-center gap-3">
+            {pdfCatalog.length > 0 && onSelectPdf && (
+              <div className="flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <select
+                  value={selectedPdfId || ''}
+                  onChange={(e) => onSelectPdf(e.target.value)}
+                  disabled={isSwitchingPdf}
+                  title="Wybierz plik PDF do edycji szablonu"
+                  className="max-w-[180px] sm:max-w-[230px] px-2 py-1 text-xs font-bold text-stone-800 bg-stone-100 hover:bg-stone-200/80 border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer truncate"
+                >
+                  {pdfCatalog.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <span className="text-xs font-semibold text-stone-700">
               Strona {currentPage} z {template.pageCount}
             </span>
@@ -1146,13 +1480,31 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
               <span>Historia</span>
             </button>
 
+            {/* Wczytaj szablon */}
+            <button
+              type="button"
+              onClick={handleOpenTemplateModal}
+              className="ml-1 px-3 py-1.5 text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 active:scale-95 border border-stone-300 rounded-xl shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer"
+              title="Wczytaj ustawienia zapisanego szablonu lub wyeksportuj ustawienia JSON"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-amber-700" />
+              <span>Wczytaj szablon</span>
+            </button>
+
             {/* Zapisz formularz button in top bar */}
             <button
               type="button"
-              onClick={() => {
-                onUpdateTemplate(template);
-                showNotification('Formularz został pomyślnie i trwale zapisany!');
-                setTimeout(() => onSwitchToFiller(), 350);
+              onClick={async () => {
+                const res = await onUpdateTemplate(
+                  { ...template, updatedAt: new Date().toISOString() },
+                  true
+                );
+                if (res && res.savedToFile) {
+                  showNotification(`Zapisano szablon w aplikacji (${res.filePath}) i w przeglądarce!`);
+                } else {
+                  showNotification('Formularz został pomyślnie i trwale zapisany!');
+                }
+                setTimeout(() => onSwitchToFiller(), 450);
               }}
               className="ml-2 px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
               title="Zastosuj i zapisz formularz na stałe do strony głównej"
@@ -1194,6 +1546,23 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
                 </div>
               )}
 
+                {/* Visual guide line when Shift constrains drag to a single plane */}
+                {draggingFieldId && axisLock && (() => {
+                  const activeField = pageFields.find((f) => f.id === draggingFieldId);
+                  if (!activeField) return null;
+                  return axisLock === 'x' ? (
+                    <div
+                      style={{ top: `${activeField.y + activeField.height / 2}%` }}
+                      className="absolute left-0 right-0 border-t border-dashed border-sky-500 pointer-events-none z-40"
+                    />
+                  ) : (
+                    <div
+                      style={{ left: `${activeField.x + activeField.width / 2}%` }}
+                      className="absolute top-0 bottom-0 border-l border-dashed border-sky-500 pointer-events-none z-40"
+                    />
+                  );
+                })()}
+
                 {/* Overlaid Interactive Fields */}
                 {pageFields.map((field) => {
                   const isSelected = field.id === selectedFieldId;
@@ -1214,8 +1583,11 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
                           : 'border border-dashed border-amber-600/70 bg-amber-200/20 hover:border-amber-500 hover:bg-amber-300/30 z-20'
                       }`}
                     >
-                      {/* Field badge/label */}
-                      <div className="absolute -top-5 left-0 bg-stone-900/90 text-white text-[10px] font-medium px-1.5 py-0.5 rounded shadow-xs whitespace-nowrap pointer-events-none flex items-center gap-1">
+                      {/* Field badge/label (also draggable) */}
+                      <div
+                        className="absolute -top-5 left-0 bg-stone-900/90 text-white text-[10px] font-medium px-1.5 py-0.5 rounded shadow-xs whitespace-nowrap cursor-move flex items-center gap-1"
+                        title="Przeciągnij (z Shiftem: ruch w jednej płaszczyźnie)"
+                      >
                         {field.type === 'checkbox' && <CheckSquare className="w-2.5 h-2.5 text-emerald-400" />}
                         {field.type === 'radio' && <Radio className="w-2.5 h-2.5 text-emerald-400" />}
                         {field.type === 'link' && <LinkIcon className="w-2.5 h-2.5 text-blue-400" />}
@@ -1256,17 +1628,64 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
                         )}
                       </div>
 
-                      {/* Resize handle & live dimensions on bottom of selected field */}
+                      {/* Edge & corner resize handles + live dimensions */}
                       {isSelected && (
                         <>
-                          <div className="absolute -bottom-5 left-0 bg-stone-900/90 text-amber-300 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs whitespace-nowrap pointer-events-none z-40 border border-stone-700">
-                            W: {field.width}% × H: {field.height}%
+                          {/* Edge hit zones + middle pill handles (single-plane resize from top, bottom, left, right) */}
+                          <div
+                            onMouseDown={(e) => handleResizeMouseDown(e, field, 'n')}
+                            className="absolute -top-1 left-2 right-2 h-2 cursor-ns-resize z-40 flex items-center justify-center"
+                            title="Złap z góry i rozciągnij w pionie"
+                          >
+                            <div className="w-5 h-1.5 bg-amber-600 rounded-full border border-white shadow-xs" />
                           </div>
                           <div
-                            onMouseDown={(e) => handleResizeMouseDown(e, field)}
-                            className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-amber-600 rounded-full cursor-se-resize border-2 border-white shadow-xs z-40 hover:scale-125 transition-transform"
-                            title="Przeciągnij, aby zmienić rozmiar okna"
+                            onMouseDown={(e) => handleResizeMouseDown(e, field, 's')}
+                            className="absolute -bottom-1 left-2 right-2 h-2 cursor-ns-resize z-40 flex items-center justify-center"
+                            title="Złap z dołu i rozciągnij w pionie"
+                          >
+                            <div className="w-5 h-1.5 bg-amber-600 rounded-full border border-white shadow-xs" />
+                          </div>
+                          <div
+                            onMouseDown={(e) => handleResizeMouseDown(e, field, 'w')}
+                            className="absolute -left-1 top-2 bottom-2 w-2 cursor-ew-resize z-40 flex items-center justify-center"
+                            title="Złap z lewej i rozciągnij w poziomie"
+                          >
+                            <div className="w-1.5 h-4 bg-amber-600 rounded-full border border-white shadow-xs" />
+                          </div>
+                          <div
+                            onMouseDown={(e) => handleResizeMouseDown(e, field, 'e')}
+                            className="absolute -right-1 top-2 bottom-2 w-2 cursor-ew-resize z-40 flex items-center justify-center"
+                            title="Złap z prawej i rozciągnij w poziomie"
+                          >
+                            <div className="w-1.5 h-4 bg-amber-600 rounded-full border border-white shadow-xs" />
+                          </div>
+
+                          {/* 4 corner handles (Shift = proportional scaling) */}
+                          <div
+                            onMouseDown={(e) => handleResizeMouseDown(e, field, 'nw')}
+                            className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-amber-600 rounded-full cursor-nwse-resize border-2 border-white shadow-xs z-40 hover:scale-125 transition-transform"
+                            title="Zmień rozmiar (z Shiftem: proporcjonalnie)"
                           />
+                          <div
+                            onMouseDown={(e) => handleResizeMouseDown(e, field, 'ne')}
+                            className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-amber-600 rounded-full cursor-nesw-resize border-2 border-white shadow-xs z-40 hover:scale-125 transition-transform"
+                            title="Zmień rozmiar (z Shiftem: proporcjonalnie)"
+                          />
+                          <div
+                            onMouseDown={(e) => handleResizeMouseDown(e, field, 'sw')}
+                            className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-amber-600 rounded-full cursor-nesw-resize border-2 border-white shadow-xs z-40 hover:scale-125 transition-transform"
+                            title="Zmień rozmiar (z Shiftem: proporcjonalnie)"
+                          />
+                          <div
+                            onMouseDown={(e) => handleResizeMouseDown(e, field, 'se')}
+                            className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-amber-600 rounded-full cursor-nwse-resize border-2 border-white shadow-xs z-40 hover:scale-125 transition-transform"
+                            title="Zmień rozmiar (z Shiftem: proporcjonalnie)"
+                          />
+
+                          <div className="absolute -bottom-6 left-0 bg-stone-900/90 text-amber-300 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs whitespace-nowrap pointer-events-none z-40 border border-stone-700">
+                            W: {field.width}% × H: {field.height}%
+                          </div>
                         </>
                       )}
                     </div>
@@ -1289,7 +1708,7 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
       <GooglePdfLoadModal
         isOpen={isGoogleLoadOpen}
         onClose={() => setIsGoogleLoadOpen(false)}
-        onPdfLoaded={(dataUrl, fileName, pages) => {
+        onPdfLoaded={async (dataUrl, fileName, pages) => {
           setLocalPages(pages);
           const updated: FormTemplate = {
             ...template,
@@ -1299,7 +1718,7 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
             pageAspectRatios: pages.map((p) => p.aspectRatio),
             updatedAt: new Date().toISOString(),
           };
-          onUpdateTemplate(updated);
+          await onUpdateTemplate(updated, true);
           showNotification(
             `Wczytano plik PDF (${pages.length} str.). Kliknij "Zapisz formularz", aby zapisać na stałe.`
           );
@@ -1311,11 +1730,112 @@ export const TemplateDesigner: React.FC<TemplateDesignerProps> = ({
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
         currentTemplate={template}
-        onRestoreTemplate={(restored) => {
-          onUpdateTemplate(restored);
+        onRestoreTemplate={async (restored) => {
+          await onUpdateTemplate(restored, true);
           showNotification('Przywrócono wersję formularza z historii!');
         }}
       />
+
+      {/* Hidden JSON input for importing template settings */}
+      <input
+        ref={templateJsonInputRef}
+        type="file"
+        accept=".json,application/json"
+        onChange={handleImportTemplateJson}
+        className="hidden"
+      />
+
+      {/* Load / Export Template Settings Modal */}
+      {isTemplateModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-2xl border border-stone-200 max-w-lg w-full overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="px-5 py-4 border-b border-stone-200 flex items-center justify-between bg-stone-50">
+              <div className="flex items-center gap-2">
+                <FolderOpen className="w-4 h-4 text-amber-600" />
+                <h3 className="text-sm font-bold text-stone-900">Wczytaj lub zapisz ustawienia szablonu</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTemplateModalOpen(false)}
+                className="p-1 text-stone-400 hover:text-stone-700 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto text-xs">
+              {/* Plik JSON z dysku */}
+              <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/70 space-y-2">
+                <div className="font-bold text-stone-800">Plik ustawień (.json)</div>
+                <p className="text-[11px] text-stone-500">
+                  Możesz zapisać ustawienia pól obecnego formularza do pliku .json lub wczytać je z dysku.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => templateJsonInputRef.current?.click()}
+                    className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Wczytaj z pliku .json</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportTemplateJson}
+                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-stone-600" />
+                    <span>Pobierz aktualny .json</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Zapisane szablony w aplikacji */}
+              <div className="space-y-2">
+                <div className="font-bold text-stone-800">Kopiuj układ pól z innego szablonu</div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl border border-amber-200 bg-amber-50/60">
+                    <div>
+                      <div className="font-bold text-stone-900">Domyślny układ Adal 2026 (fabryczny)</div>
+                      <div className="text-[10px] text-stone-500">Standardowy zestaw pól dla formularzy Adal 2026 / 2027</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyFieldsPreset(getAdalDefaultFields(), 'Domyślny układ Adal 2026')}
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                    >
+                      Wczytaj
+                    </button>
+                  </div>
+
+                  {availableTemplates
+                    .filter((t) => t.id !== template.id)
+                    .map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-stone-200 hover:border-amber-300 bg-white"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-stone-900 truncate">{t.name}</div>
+                          <div className="text-[10px] text-stone-500 truncate">
+                            {t.fileName} • pól: {t.fields?.length || 0}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyFieldsPreset(t.fields || [], t.name)}
+                          className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-900 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                        >
+                          Wczytaj
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

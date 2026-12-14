@@ -60,6 +60,15 @@ export interface SavedSubmission {
   summaryTitle?: string;
 }
 
+export interface PdfCatalogItem {
+  id: string;
+  templateId: string;
+  fileName: string;
+  relativePath: string;
+  label: string;
+  url: string;
+}
+
 export interface TemplateHistoryEntry {
   id: string;
   templateId: string;
